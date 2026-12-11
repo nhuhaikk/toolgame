@@ -1,16 +1,66 @@
-<main class="main">
-  <div class="cards">
-    <div class="card stat"><div class="stat-label">Số dư hiện tại</div><div class="stat-value" id="cardBalance">0 <small>VNĐ</small></div><button class="btn btn-primary btn-sm" onclick="window.location.href='deposit.html'">Nạp tiền ngay</button></div>
-    <div class="card stat"><div class="stat-label">Tổng tài khoản đã tạo</div><div class="stat-value" id="cardCreated">0</div><div class="stat-sub">Tất cả nhà cái</div></div>
-    <div class="card stat"><div class="stat-label">Giftcode đã dùng</div><div class="stat-value" id="cardGift">0</div><div class="stat-sub">Tổng giá trị: <span id="cardGiftVal">0</span>đ</div></div>
-    <div class="card stat"><div class="stat-label">Kho tài nguyên</div><div class="stat-value" style="font-size:16px;line-height:1.6">🎯 <span id="statGames">0</span> game<br>📱 <span id="statPhones">0</span> SĐT · 🌐 <span id="statProxies">0</span> proxy</div></div>
-  </div>
-  <div class="card">
-    <div class="card-head"><h3>Nhà cái hỗ trợ</h3><span class="badge" id="gameCount">0 game</span></div>
-    <div class="game-grid" id="gameGrid"></div>
-  </div>
-  <div class="card">
-    <div class="card-head"><h3>Hoạt động gần đây</h3></div>
-    <ul class="activity" id="activityList"></ul>
-  </div>
-</main>
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HupTool - Tổng quan</title>
+<link rel="stylesheet" href="style.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+  
+  <!-- Sidebar và Topbar sẽ được JS tự chèn vào đây -->
+  
+  <main class="main">
+    <div class="cards">
+      <div class="card stat">
+        <div class="stat-label">Số dư hiện tại</div>
+        <div class="stat-value" id="cardBalance">0 <small>VNĐ</small></div>
+        <button class="btn btn-primary btn-sm" onclick="window.location.href='deposit.html'">Nạp tiền ngay</button>
+      </div>
+      <div class="card stat">
+        <div class="stat-label">Tổng tài khoản đã tạo</div>
+        <div class="stat-value" id="cardCreated">0</div>
+        <div class="stat-sub">Tất cả nhà cái</div>
+      </div>
+      <div class="card stat">
+        <div class="stat-label">Giftcode đã dùng</div>
+        <div class="stat-value" id="cardGift">0</div>
+        <div class="stat-sub">Tổng giá trị: <span id="cardGiftVal">0</span>đ</div>
+      </div>
+      <div class="card stat">
+        <div class="stat-label">Kho tài nguyên</div>
+        <div class="stat-value" style="font-size:16px;line-height:1.6">
+          🎯 <span id="statGames">0</span> game<br>
+          📱 <span id="statPhones">0</span> SĐT · 🌐 <span id="statProxies">0</span> proxy
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h3>Nhà cái hỗ trợ</h3>
+        <span class="badge" id="gameCount">0 game</span>
+      </div>
+      <div class="game-grid" id="gameGrid"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h3>Hoạt động gần đây</h3></div>
+      <ul class="activity" id="activityList"></ul>
+    </div>
+  </main>
+
+  <script src="app.js"></script>
+  <script src="layout.js"></script>
+  <script>
+    // 1. Vẽ giao diện (Sidebar, Topbar)
+    renderLayout();
+    
+    // 2. Khởi tạo dữ liệu cho trang hiện tại (gọi từ app.js)
+    if (typeof window.init_index === 'function') {
+      window.init_index();
+    }
+  </script>
+</body>
+</html>

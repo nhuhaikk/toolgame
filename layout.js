@@ -15,17 +15,25 @@ const menuItems = [
   { id: 'settings', name: 'Cài đặt', icon: '⚙️' }
 ];
 
-function renderLayout() {
-  const currentPath = window.location.pathname.split('/').pop().replace('.html', '') || 'index';
+const TITLES = { 
+  index:"Tổng quan", create:"Tạo tài khoản", deposit:"Nạp tiền", giftcode:"Giftcode", 
+  history:"Lịch sử", info:"Thông tin", "game-manager":"Quản lý Game", 
+  "phone-manager":"Kho SĐT", "proxy-manager":"Kho Proxy", promo:"Khuyến mãi", 
+  "promo-history":"Lịch sử KM", settings:"Cài đặt", run:"Đang chạy" 
+};
 
-  // 1. Render Sidebar
+function renderLayout() {
+  let currentPath = window.location.pathname.split('/').pop().replace('.html', '');
+  if (currentPath === '') currentPath = 'index';
+
+  // 1. Tạo Sidebar
   let navHtml = '';
   menuItems.forEach(item => {
     if (item.type === 'separator') {
       navHtml += `<div class="nav-sep">${item.name}</div>`;
     } else {
       const active = currentPath === item.id ? 'active' : '';
-      navHtml += `<a href="${item.id}.html" class="nav-item ${active}"><span class="ico">${item.icon}</span> ${item.name}</a>`;
+      navHtml += `<a href="${item.id === 'index' ? '' : item.id + '.html'}" class="nav-item ${active}"><span class="ico">${item.icon}</span> ${item.name}</a>`;
     }
   });
 
@@ -45,7 +53,7 @@ function renderLayout() {
     </aside>
   `;
 
-  // 2. Render Topbar
+  // 2. Tạo Topbar
   const topbarHtml = `
     <header class="topbar">
       <h1 id="pageTitle">${TITLES[currentPath] || 'HupTool'}</h1>
@@ -55,9 +63,8 @@ function renderLayout() {
     </header>
   `;
 
-  // 3. Render Modals (Chèn vào cuối body)
+  // 3. Tạo Modals (Các hộp thoại)
   const modalsHtml = `
-    <!-- MODAL: CHỌN GAME -->
     <div class="modal hidden" id="modalSelectGame">
       <div class="modal-box">
         <div class="modal-head"><h3>Chọn Game</h3><button class="close" onclick="closeModal('modalSelectGame')">✕</button></div>
@@ -71,8 +78,6 @@ function renderLayout() {
         </div>
       </div>
     </div>
-
-    <!-- MODAL: THÊM GAME -->
     <div class="modal hidden" id="modalAddGame">
       <div class="modal-box">
         <div class="modal-head"><h3>Thêm Game</h3><button class="close" onclick="closeModal('modalAddGame')">✕</button></div>
@@ -86,8 +91,6 @@ function renderLayout() {
         </div>
       </div>
     </div>
-
-    <!-- MODAL: THÊM SĐT/PROXY -->
     <div class="modal hidden" id="modalAddItem">
       <div class="modal-box">
         <div class="modal-head"><h3 id="aiTitle">Thêm</h3><button class="close" onclick="closeModal('modalAddItem')">✕</button></div>
@@ -100,8 +103,6 @@ function renderLayout() {
         </div>
       </div>
     </div>
-
-    <!-- MODAL: CHỌN SĐT -->
     <div class="modal hidden" id="modalPickPhone">
       <div class="modal-box">
         <div class="modal-head"><h3>Chọn SĐT</h3><button class="close" onclick="closeModal('modalPickPhone')">✕</button></div>
@@ -116,7 +117,7 @@ function renderLayout() {
     </div>
   `;
 
-  // Chèn vào DOM
+  // Chèn vào body
   document.body.insertAdjacentHTML('afterbegin', sidebarHtml);
   document.body.insertAdjacentHTML('afterbegin', topbarHtml);
   document.body.insertAdjacentHTML('beforeend', modalsHtml);
