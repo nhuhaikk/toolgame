@@ -30,7 +30,7 @@ function renderLayout() {
   let navHtml = '';
   menuItems.forEach(item => {
     if (item.type === 'separator') {
-      navHtml += `<div class="nav-sep">${item.name}</div>`;
+      navHtml += `<div class="nav-sep" style="font-size:10px; font-weight:700; letter-spacing:1px; color:var(--muted); text-transform:uppercase; padding:14px 12px 6px;">${item.name}</div>`;
     } else {
       const active = currentPath === item.id ? 'active' : '';
       navHtml += `<a href="${item.id === 'index' ? '' : item.id + '.html'}" class="nav-item ${active}"><span class="ico">${item.icon}</span> ${item.name}</a>`;
@@ -53,72 +53,21 @@ function renderLayout() {
     </aside>
   `;
 
-  // 2. Tạo Topbar
+  // 2. Tạo Topbar (Lưu ý: Không bọc trong <main>)
   const topbarHtml = `
-    <header class="topbar">
+    <header class="topbar" id="mainTopbar" style="position: fixed; top: 0; left: 260px; right: 0; padding: 24px 32px 0 32px; z-index: 90; background: var(--bg);">
+      <button class="menu-btn" onclick="document.querySelector('.sidebar').classList.toggle('open')">☰</button>
       <h1 id="pageTitle">${TITLES[currentPath] || 'HupTool'}</h1>
-      <div class="balance-pill">
-        <span class="dot"></span> Số dư: <b id="topBalance">0</b> VNĐ
+      <div class="balance-pill" style="display:flex; align-items:center; gap:8px; background:var(--card); border:1px solid var(--line); padding:8px 16px; border-radius:999px; font-size:13px;">
+        <span class="dot" style="width:8px; height:8px; border-radius:50%; background:var(--green); box-shadow:0 0 8px var(--green);"></span> Số dư: <b id="topBalance" style="color:var(--green)">0</b> VNĐ
       </div>
     </header>
   `;
 
-  // 3. Tạo Modals (Các hộp thoại)
-  const modalsHtml = `
-    <div class="modal hidden" id="modalSelectGame">
-      <div class="modal-box">
-        <div class="modal-head"><h3>Chọn Game</h3><button class="close" onclick="closeModal('modalSelectGame')">✕</button></div>
-        <div class="modal-body" id="modalGameBody"></div>
-        <div class="modal-foot">
-          <span class="muted small" id="selectedInfo">Đã chọn 0 game</span>
-          <div>
-            <button class="btn btn-ghost" onclick="closeModal('modalSelectGame')">Huỷ</button>
-            <button class="btn btn-primary" onclick="startCreate()">Bắt đầu</button>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="modal hidden" id="modalAddGame">
-      <div class="modal-box">
-        <div class="modal-head"><h3>Thêm Game</h3><button class="close" onclick="closeModal('modalAddGame')">✕</button></div>
-        <div class="modal-body">
-          <label>Nhóm (Nhà cái)</label><input id="agGroup" placeholder="OKVIP">
-          <label>Mỗi dòng: Tên | Link</label><textarea id="agData" rows="6"></textarea>
-        </div>
-        <div class="modal-foot">
-          <button class="btn btn-ghost" onclick="closeModal('modalAddGame')">Huỷ</button>
-          <button class="btn btn-primary" onclick="saveAddGame()">Lưu</button>
-        </div>
-      </div>
-    </div>
-    <div class="modal hidden" id="modalAddItem">
-      <div class="modal-box">
-        <div class="modal-head"><h3 id="aiTitle">Thêm</h3><button class="close" onclick="closeModal('modalAddItem')">✕</button></div>
-        <div class="modal-body">
-          <label id="aiLabel">Nhập (cách nhau dấu phẩy)</label><textarea id="aiData" rows="5"></textarea>
-        </div>
-        <div class="modal-foot">
-          <button class="btn btn-ghost" onclick="closeModal('modalAddItem')">Huỷ</button>
-          <button class="btn btn-primary" onclick="saveAddItem()">Lưu</button>
-        </div>
-      </div>
-    </div>
-    <div class="modal hidden" id="modalPickPhone">
-      <div class="modal-box">
-        <div class="modal-head"><h3>Chọn SĐT</h3><button class="close" onclick="closeModal('modalPickPhone')">✕</button></div>
-        <div class="modal-body">
-          <label>Số điện thoại</label><select id="pickPhoneSelect"></select>
-        </div>
-        <div class="modal-foot">
-          <button class="btn btn-ghost" onclick="closeModal('modalPickPhone')">Huỷ</button>
-          <button class="btn btn-primary" onclick="confirmPickPhone()">Bắt đầu chạy</button>
-        </div>
-      </div>
-    </div>
-  `;
-
-  // Chèn vào body
+  // ⭐ CHÈN SIDEBAR VÀO TRƯỚC BODY
   document.body.insertAdjacentHTML('afterbegin', sidebarHtml);
-  document.body.insertAdjacentHTML('afterbegin', topbarHtml);
-  document.body.insertAdjacentHTML('beforeend', modalsHtml);
+  
+  // ⭐ CHÈN TOPBAR VÀO SAU SIDEBAR
+  const sidebarEl = document.querySelector('.sidebar');
+  sidebarEl.insertAdjacentHTML('afterend', topbarHtml);
 }
