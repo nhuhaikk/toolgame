@@ -1,6 +1,22 @@
-// ========== STATE (giả lập) ==========
+// ============================================================
+// ⭐ CẤU HÌNH API - ĐỔI KHI DEPLOY
+// ============================================================
+const API_BASE = localStorage.getItem('API_BASE') || "http://localhost:5000";
+// Production: đổi thành "https://huptool-backend.onrender.com"
+// Hoặc vào DevTools Console: localStorage.setItem('API_BASE','https://...')
+
+// Cờ bật/tắt: nếu backend không phản hồi → tự động fallback về chế độ demo
+let BACKEND_ONLINE = false;
+
+// ============================================================
+// STATE (giữ nguyên cấu trúc, thêm user.id)
+// ============================================================
 const STATE = {
-  user: { name:"NGUYEN VAN A", bankAcc:"1234567890", bankName:"MB BANK", pin:"123456", phone:"912345678" },
+  user: {
+    id: localStorage.getItem('USER_ID') || "user_" + Math.random().toString(36).slice(2,10),
+    name:"NGUYEN VAN A", bankAcc:"1234567890", bankName:"MB BANK",
+    pin:"123456", phone:"912345678"
+  },
   games: [
     { group:"OKVIP", name:"CM88", url:"https://acm88.co/home/register" },
     { group:"OKVIP", name:"SC88", url:"https://sc5nq93.com/home/register" },
@@ -19,9 +35,62 @@ const STATE = {
   settings: { captcha:"", maxTab:4 }
 };
 
+localStorage.setItem('USER_ID', STATE.user.id);
+
 const BANKS = ["ACB","Vietcom Bank","MB BANK","Vietin Bank(VTB)","TECHCOMBANK(TCB)","BIDV","AGRIBANK","Nam A BANK","SACOMBANK(STB)","HDBank","VIB","LIENVIETPOSTBANK(LPB)","TPBank","OCB","CAKE","NCB","SHB","VPBANK","VIET A BANK(VAB)","EXIMBANK(EIB)","SCB BANK(SCB)","Other Bank"];
 
-// ========== NAV ==========
+// ============================================================
+// ⭐ HÀM GỌI API (có timeout + fallback)
+// ============================================================
+async function api(path, opts={}, timeoutMs=5000){
+  const ctrl = new AbortController();
+  const timer = setTimeout(()=>ctrl.abort(), timeoutMs);
+  try{
+    const res = await fetch(API_BASE + path, {
+      ...opts,
+      signal: ctrl.signal,
+      headers: { "Content-Type":"application/json", ...(opts.headers||{}) }
+    });
+    clearTimeout(timer);
+    if(!res.ok) throw new Error("HTTP "+res.status);
+    BACKEND_ONLINE = true;
+    return await res.json();
+  } catch(e){
+    clearTimeout(timer);
+    BACKEND_ONLINE = false;
+    throw e;
+  }
+}
+
+// ============================================================
+// ⭐ INIT: load dữ liệu từ server khi mở trang
+// ============================================================
+async function init(){
+  try{
+    // Load user
+    const u = await api(`/api/user/${STATE.user.id}`);
+    if(u && typeof u === 'object'){
+      STATE.user.balance = u.balance || 0;
+      STATE.user.name = u.name || STATE.user.name;
+      STATE.user.bankAcc = u.bank || STATE.user.bankAcc;
+      STATE.user.pin = u.pin || STATE.user.pin;
+      STATE.user.phone = u.phone || STATE.user.phone;
+      if(u.bank_name) STATE.user.bankName = u.bank_name;
+    }
+    // Load games
+    const g = await api(`/api/games`);
+    if(Array.isArray(g) && g.length) STATE.games = g;
+  } catch(e){
+    console.warn("[INIT] Backend không phản hồi, dùng dữ liệu demo:", e.message);
+    const el = document.getElementById('backendStatus');
+    if(el){ el.textContent = "⚠️ Offline"; el.style.color="var(--red)"; }
+  }
+  renderHome();
+}
+
+// ============================================================
+// NAV (giữ nguyên)
+// ============================================================
 const TITLES = { home:"Trang chủ", game:"Quản lý Game", history:"Lịch sử tạo", phone:"Kho SĐT", proxy:"Kho Proxy", info:"Thông tin", promo:"Khuyến mãi", "promo-history":"Lịch sử KM", settings:"Cài đặt", run:"Đang chạy" };
 
 function goPage(name){
@@ -31,7 +100,6 @@ function goPage(name){
   if(el) el.classList.add('active');
   document.getElementById('pageTitle').textContent = TITLES[name] || name;
   if(window.innerWidth<=820) closeMenu();
-  // render on demand
   if(name==='home') renderHome();
   if(name==='game') renderGames();
   if(name==='history') renderHistory();
@@ -42,14 +110,14 @@ function goPage(name){
   if(name==='promo-history') renderPromoLog();
   if(name==='settings') renderSettings();
 }
-
 document.querySelectorAll('.nav-item').forEach(n=>n.addEventListener('click', e=>{ e.preventDefault(); goPage(n.dataset.page); }));
-
 function openMenu(){ document.getElementById('sidebar').classList.add('open'); document.getElementById('overlay').classList.add('show'); }
 function closeMenu(){ document.getElementById('sidebar').classList.remove('open'); document.getElementById('overlay').classList.remove('show'); }
 function closeModal(id){ document.getElementById(id).classList.add('hidden'); }
 
-// ========== RENDER HOME ==========
+// ============================================================
+// RENDER HOME (giữ nguyên + hiển thị trạng thái backend)
+// ============================================================
 function renderHome(){
   document.getElementById('statGames').textContent = STATE.games.length;
   document.getElementById('statPhones').textContent = STATE.phones.length;
@@ -58,7 +126,9 @@ function renderHome(){
   document.getElementById('sbName').textContent = STATE.user.name || "Người dùng";
 }
 
-// ========== GAME MANAGER ==========
+// ============================================================
+// GAME MANAGER (giữ nguyên + sync API)
+// ============================================================
 let activeGroup = "ALL";
 function renderGames(){
   const groups = [...new Set(STATE.games.map(g=>g.group))];
@@ -82,17 +152,15 @@ function renderGames(){
   }).join('') || '<p class="muted">Chưa có game nào.</p>';
 }
 function setGroup(g){ activeGroup = g; renderGames(); }
-function delGame(i){ if(confirm('Xoá game này?')){ STATE.games.splice(i,1); renderGames(); } }
+function syncGames(){ api('/api/games',{method:'POST', body:JSON.stringify(STATE.games)}).catch(()=>{}); }
+function delGame(i){ if(confirm('Xoá game này?')){ STATE.games.splice(i,1); syncGames(); renderGames(); } }
 function editGame(i){
   const g = STATE.games[i];
-  const name = prompt('Tên game:', g.name);
-  if(name===null) return;
-  const url = prompt('Link:', g.url);
-  if(url===null) return;
-  const group = prompt('Nhóm:', g.group);
-  if(group===null) return;
+  const name = prompt('Tên game:', g.name); if(name===null) return;
+  const url = prompt('Link:', g.url); if(url===null) return;
+  const group = prompt('Nhóm:', g.group); if(group===null) return;
   STATE.games[i] = { name:name.trim(), url:url.trim(), group:group.trim() };
-  renderGames();
+  syncGames(); renderGames();
 }
 function openAddGame(){ document.getElementById('modalAddGame').classList.remove('hidden'); document.getElementById('agGroup').value=''; document.getElementById('agData').value=''; }
 function saveAddGame(){
@@ -104,28 +172,29 @@ function saveAddGame(){
     const p = line.split('|').map(x=>x.trim());
     if(p.length>=2 && p[0] && p[1]){ STATE.games.push({ group, name:p[0], url:p[1] }); count++; }
   });
-  closeModal('modalAddGame'); renderGames();
+  syncGames(); closeModal('modalAddGame'); renderGames();
   alert(`Đã thêm ${count} game`);
 }
 function importGames(){
-  const txt = prompt('Dán nội dung JSON hoặc mỗi dòng "Nhóm | Tên | Link":');
+  const txt = prompt('Dán JSON hoặc mỗi dòng "Nhóm | Tên | Link":');
   if(!txt) return;
   let count=0;
   try{
     if(txt.trim().startsWith('[')){
-      const arr = JSON.parse(txt);
-      arr.forEach(o=>{ if(o.group&&o.name&&o.url){ STATE.games.push(o); count++; } });
+      JSON.parse(txt).forEach(o=>{ if(o.group&&o.name&&o.url){ STATE.games.push(o); count++; } });
     } else {
       txt.split('\n').forEach(line=>{
         const p = line.split('|').map(x=>x.trim());
         if(p.length>=3){ STATE.games.push({ group:p[0], name:p[1], url:p[2] }); count++; }
       });
     }
-    renderGames(); alert(`Import ${count} game`);
+    syncGames(); renderGames(); alert(`Import ${count} game`);
   }catch(e){ alert('Lỗi: '+e.message); }
 }
 
-// ========== HISTORY ==========
+// ============================================================
+// HISTORY (giữ nguyên)
+// ============================================================
 function renderHistory(){
   const list = [...STATE.history].reverse();
   document.getElementById('historyList').innerHTML = list.map(h=>`
@@ -143,19 +212,20 @@ function renderHistory(){
   `).join('') || '<p class="muted">Chưa có lịch sử.</p>';
 }
 function copyHistoryItem(user){
-  const h = STATE.history.find(x=>x.user===user);
-  if(!h) return;
+  const h = STATE.history.find(x=>x.user===user); if(!h) return;
   navigator.clipboard.writeText(`${h.game_name}|${h.user}|${h.pass}|${h.phone}|${h.pin}|${h.proxy||''}`);
   alert('Đã copy!');
 }
 function copyAllHistory(){
   if(!STATE.history.length){ alert('Trống'); return; }
-  const txt = STATE.history.map(h=>`${h.game_name}|${h.user}|${h.pass}|${h.phone}|${h.pin}|${h.proxy||''}`).join('\n');
-  navigator.clipboard.writeText(txt); alert('Đã copy toàn bộ!');
+  navigator.clipboard.writeText(STATE.history.map(h=>`${h.game_name}|${h.user}|${h.pass}|${h.phone}|${h.pin}|${h.proxy||''}`).join('\n'));
+  alert('Đã copy toàn bộ!');
 }
 function clearHistory(){ if(confirm('Xoá toàn bộ lịch sử?')){ STATE.history=[]; renderHistory(); } }
 
-// ========== PHONE ==========
+// ============================================================
+// PHONE (giữ nguyên)
+// ============================================================
 function renderPhones(){
   document.getElementById('phoneCount').textContent = STATE.phones.length;
   document.getElementById('phoneList').innerHTML = STATE.phones.map((p,i)=>`
@@ -189,15 +259,15 @@ function openAddPhone(){
   document.getElementById('modalAddItem').dataset.type = 'phone';
 }
 
-// ========== PROXY ==========
+// ============================================================
+// PROXY (giữ nguyên)
+// ============================================================
 function renderProxies(){
   document.getElementById('proxyCount').textContent = STATE.proxies.length;
   document.getElementById('proxyList').innerHTML = STATE.proxies.map((p,i)=>`
     <div class="lm-item">
       <span class="idx">[${i+1}]</span>
-      <div class="info">
-        <div class="main-txt">${p}</div>
-      </div>
+      <div class="info"><div class="main-txt">${p}</div></div>
       <button class="act-btn" onclick="copyText('${p}')">Copy</button>
       <button class="act-btn" onclick="delProxy(${i})">Xoá</button>
     </div>
@@ -213,16 +283,16 @@ function openAddProxy(){
 }
 function saveAddItem(){
   const type = document.getElementById('modalAddItem').dataset.type;
-  const data = document.getElementById('aiData').value.trim();
-  if(!data) return;
+  const data = document.getElementById('aiData').value.trim(); if(!data) return;
   const items = data.split(',').map(x=>x.trim()).filter(Boolean);
-  if(type==='phone') STATE.phones.push(...items);
-  else STATE.proxies.push(...items);
+  if(type==='phone') STATE.phones.push(...items); else STATE.proxies.push(...items);
   closeModal('modalAddItem');
   type==='phone' ? renderPhones() : renderProxies();
 }
 
-// ========== INFO ==========
+// ============================================================
+// INFO (sửa: sync lên server)
+// ============================================================
 function renderInfo(){
   document.getElementById('inpName').value = STATE.user.name;
   document.getElementById('inpBankAcc').value = STATE.user.bankAcc;
@@ -231,17 +301,35 @@ function renderInfo(){
   const sel = document.getElementById('inpBank');
   sel.innerHTML = BANKS.map(b=>`<option ${b===STATE.user.bankName?'selected':''}>${b}</option>`).join('');
 }
-function saveInfo(){
+async function saveInfo(){
   STATE.user.name = document.getElementById('inpName').value.trim();
   STATE.user.bankAcc = document.getElementById('inpBankAcc').value.trim();
   STATE.user.bankName = document.getElementById('inpBank').value;
   STATE.user.pin = document.getElementById('inpPin').value.trim();
   STATE.user.phone = document.getElementById('inpPhone').value.trim();
-  document.getElementById('infoMsg').textContent = "✅ Đã lưu thông tin!";
+
+  const msg = document.getElementById('infoMsg');
+  msg.textContent = "⏳ Đang lưu...";
+  try{
+    await api(`/api/user/${STATE.user.id}`, {
+      method:'POST',
+      body: JSON.stringify({
+        name: STATE.user.name, bank: STATE.user.bankAcc,
+        pin: STATE.user.pin, phone: STATE.user.phone, bank_name: STATE.user.bankName
+      })
+    });
+    msg.textContent = "✅ Đã lưu lên server!";
+    msg.style.color = "var(--green)";
+  }catch(e){
+    msg.textContent = "⚠️ Đã lưu offline (backend chưa chạy)";
+    msg.style.color = "var(--gold)";
+  }
   renderHome();
 }
 
-// ========== CHỌN GAME ĐỂ TẠO ==========
+// ============================================================
+// CHỌN GAME & TẠO TÀI KHOẢN (sửa chính ở đây)
+// ============================================================
 let selectedGames = [];
 function openSelectGame(){
   if(!STATE.games.length){ alert('Chưa có game nào!'); return; }
@@ -289,21 +377,19 @@ function startCreate(){
   if(!selectedGames.length){ alert('Chọn ít nhất 1 game'); return; }
   if(!STATE.phones.length){ alert('Kho SĐT trống!'); return; }
   closeModal('modalSelectGame');
-  // Hiện modal chọn SĐT
   const sel = document.getElementById('pickPhoneSelect');
   sel.innerHTML = STATE.phones.map((p,i)=>`<option value="${i}">[${i+1}] ${p}</option>`).join('');
   document.getElementById('modalPickPhone').classList.remove('hidden');
 }
+
 let runningInterval = null;
-function confirmPickPhone(){
+let currentJobs = [];   // ⭐ danh sách job_id đang poll
+
+async function confirmPickPhone(){
   const idx = parseInt(document.getElementById('pickPhoneSelect').value);
   const phone = STATE.phones[idx];
   closeModal('modalPickPhone');
   goPage('run');
-  // Chuẩn bị proxy (max 3)
-  const maxGroup = Math.max(...selectedGames.map(i=>selectedGames.filter(j=>STATE.games[j].group===STATE.games[i].group).length));
-  const proxyList = [];
-  for(let i=0;i<3;i++) proxyList.push(STATE.proxies[i]||'');
 
   // Render tab cards
   document.getElementById('runTabs').innerHTML = selectedGames.map((id,i)=>{
@@ -314,49 +400,140 @@ function confirmPickPhone(){
       <div class="tc-bar"><div></div></div>
     </div>`;
   }).join('');
-  document.getElementById('runStatus').textContent = 'Chuẩn bị chạy...';
+  document.getElementById('runStatus').textContent = 'Đang khởi tạo job...';
 
-  // Giả lập chạy từng tab
-  let t = 0;
-  runningInterval = setInterval(()=>{
-    if(t >= selectedGames.length){ clearInterval(runningInterval); runningInterval=null; document.getElementById('runStatus').textContent = '✅ Hoàn tất tất cả!'; return; }
-    const card = document.getElementById('tab-'+t);
-    if(!card){ t++; return; }
+  currentJobs = [];
+  let failCount = 0;
+
+  for(let i=0; i<selectedGames.length; i++){
+    const g = STATE.games[selectedGames[i]];
+    const proxy = STATE.proxies[i] || "";
+    const card = document.getElementById('tab-'+i);
     card.classList.add('running');
-    card.querySelector('.tc-status').textContent = 'Đang đăng ký...';
-    const bar = card.querySelector('.tc-bar div');
-    let p = 0;
-    const inner = setInterval(()=>{
-      p += 10 + Math.random()*20;
-      if(p>=100){
-        p = 100; clearInterval(inner);
-        card.classList.remove('running');
-        const success = Math.random() > 0.15;
-        card.classList.add(success?'done':'fail');
-        card.querySelector('.tc-status').textContent = success ? '✅ Thành công' : '❌ Thất bại';
-        bar.style.width = '100%';
-        if(success){
-          const g = STATE.games[selectedGames[t]];
-          const rand = Math.random().toString(36).slice(2,8);
-          STATE.history.push({
-            user: rand, pass: rand.toUpperCase()+"123",
-            phone, pin: STATE.user.pin, proxy: proxyList[t]||'',
-            game_group: g.group, game_name: g.name
-          });
-        }
-        t++;
-      } else {
-        bar.style.width = p+'%';
-      }
-    }, 400);
-  }, 2500);
+    card.querySelector('.tc-status').textContent = 'Đang gửi job...';
+
+    try{
+      const res = await api('/api/create-account', {
+        method:'POST',
+        body: JSON.stringify({
+          user_id: STATE.user.id,
+          game_name: g.name,
+          game_url: g.url,
+          name: STATE.user.name,
+          bank: STATE.user.bankAcc,
+          bank_name: STATE.user.bankName,
+          pin: STATE.user.pin,
+          phone: phone,
+          proxy: proxy
+        })
+      }, 10000);
+
+      // ⭐ Backend online → poll
+      currentJobs.push({ idx:i, job_id: res.job_id, game:g, phone, proxy, done:false });
+      card.querySelector('.tc-status').textContent = 'Đang xử lý...';
+      pollJob(i, res.job_id, g, phone, proxy);
+    }catch(e){
+      // ⭐ Backend offline → fallback demo
+      console.warn("[JOB] Backend offline, demo mode:", e.message);
+      failCount++;
+      runDemoTab(i, g, phone, proxy);
+    }
+  }
+
+  if(failCount === selectedGames.length){
+    document.getElementById('runStatus').textContent = '⚠️ Backend offline — đang chạy DEMO';
+    document.getElementById('runStatus').style.color = 'var(--gold)';
+  }
 }
+
+// ⭐ Poll job thật từ backend
+function pollJob(i, jobId, game, phone, proxy){
+  const card = document.getElementById('tab-'+i);
+  const bar = card.querySelector('.tc-bar div');
+  const start = Date.now();
+
+  const timer = setInterval(async ()=>{
+    try{
+      const job = await api(`/api/job/${jobId}`, {}, 5000);
+      // Cập nhật log realtime
+      if(job.logs && job.logs.length){
+        card.querySelector('.tc-status').textContent = job.logs[job.logs.length-1];
+      }
+      // Progress ước lượng theo thời gian
+      const pct = Math.min(90, 10 + (Date.now()-start)/1000 * 2);
+      bar.style.width = pct+'%';
+
+      if(job.status === 'done'){
+        clearInterval(timer);
+        bar.style.width = '100%';
+        card.classList.remove('running'); card.classList.add('done');
+        card.querySelector('.tc-status').textContent = '✅ Thành công';
+        STATE.history.push({
+          user: job.result.user, pass: job.result.pass,
+          phone: job.result.phone, pin: STATE.user.pin, proxy: proxy,
+          game_group: game.group, game_name: game.name
+        });
+        checkAllDone();
+      } else if(job.status === 'error'){
+        clearInterval(timer);
+        card.classList.remove('running'); card.classList.add('fail');
+        card.querySelector('.tc-status').textContent = '❌ ' + (job.error||'Lỗi');
+      }
+    }catch(e){
+      clearInterval(timer);
+      card.classList.remove('running'); card.classList.add('fail');
+      card.querySelector('.tc-status').textContent = '❌ Mất kết nối';
+    }
+  }, 2000);
+}
+
+// ⭐ Fallback demo (khi backend offline)
+function runDemoTab(i, game, phone, proxy){
+  const card = document.getElementById('tab-'+i);
+  const bar = card.querySelector('.tc-bar div');
+  card.classList.add('running');
+  card.querySelector('.tc-status').textContent = 'Demo: đang đăng ký...';
+  let p = 0;
+  const inner = setInterval(()=>{
+    p += 10 + Math.random()*20;
+    bar.style.width = Math.min(p,100)+'%';
+    if(p>=100){
+      clearInterval(inner);
+      card.classList.remove('running');
+      const success = Math.random() > 0.15;
+      card.classList.add(success?'done':'fail');
+      card.querySelector('.tc-status').textContent = success ? '✅ Demo thành công' : '❌ Demo thất bại';
+      if(success){
+        const rand = Math.random().toString(36).slice(2,8);
+        STATE.history.push({
+          user: rand, pass: rand.toUpperCase()+"123",
+          phone, pin: STATE.user.pin, proxy: proxy||'',
+          game_group: game.group, game_name: game.name
+        });
+      }
+      checkAllDone();
+    }
+  }, 400);
+}
+
+function checkAllDone(){
+  const cards = document.querySelectorAll('.tab-card');
+  const done = document.querySelectorAll('.tab-card.done, .tab-card.fail').length;
+  if(done === cards.length){
+    document.getElementById('runStatus').textContent = '✅ Hoàn tất tất cả!';
+    document.getElementById('runStatus').style.color = 'var(--green)';
+  }
+}
+
 function stopRun(){
-  if(runningInterval){ clearInterval(runningInterval); runningInterval=null; }
+  currentJobs.forEach(j=>{ j.done = true; });
+  if(runningInterval){ clearInterval(runningInterval); runningInterval = null; }
   document.getElementById('runStatus').textContent = '⏹ Đã dừng.';
 }
 
-// ========== PROMO ==========
+// ============================================================
+// PROMO (giữ nguyên)
+// ============================================================
 let promoPick = [];
 function renderPromoPick(){
   promoPick = [];
@@ -393,7 +570,9 @@ function startPromo(){
   goPage('promo-history');
 }
 
-// ========== PROMO HISTORY ==========
+// ============================================================
+// PROMO HISTORY (giữ nguyên)
+// ============================================================
 function renderPromoLog(){
   const ok = STATE.promoLog.filter(x=>x.isSuccess);
   const no = STATE.promoLog.filter(x=>!x.isSuccess);
@@ -410,7 +589,9 @@ function renderPromoLog(){
 }
 function clearPromoHistory(){ if(confirm('Xoá toàn bộ?')){ STATE.promoLog=[]; renderPromoLog(); } }
 
-// ========== SETTINGS ==========
+// ============================================================
+// SETTINGS
+// ============================================================
 function renderSettings(){
   document.getElementById('inpCaptcha').value = STATE.settings.captcha;
   document.getElementById('inpMaxTab').value = STATE.settings.maxTab;
@@ -421,8 +602,12 @@ function saveSettings(){
   alert('Đã lưu cài đặt!');
 }
 
-// ========== UTIL ==========
+// ============================================================
+// UTIL
+// ============================================================
 function copyText(t){ navigator.clipboard.writeText(t); alert('Đã copy!'); }
 
-// ========== INIT ==========
-renderHome();
+// ============================================================
+// INIT
+// ============================================================
+init();
