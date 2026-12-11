@@ -1,0 +1,30 @@
+<main class="main">
+  <div class="card">
+    <h3>Chọn nhà cái</h3>
+    <p class="muted">Chọn game bạn muốn tạo tài khoản.</p>
+    <div class="game-grid" id="gameGridCreate"></div>
+  </div>
+  <div class="card hidden" id="methodBox">
+    <h3>Tạo tài khoản: <span id="selectedGame" class="accent"></span></h3>
+    <div class="method-grid">
+      <div class="method" onclick="chooseMethod('auto')"><div class="method-ico">🤖</div><div class="method-title">Tự động</div><div class="method-price" id="priceAuto">0đ</div></div>
+      <div class="method" onclick="chooseMethod('manual')"><div class="method-ico">✍️</div><div class="method-title">Tự nhập</div><div class="method-price" id="priceManual">0đ</div></div>
+    </div>
+  </div>
+  <div class="card hidden" id="manualBox">
+    <h3>Nhập tài nguyên</h3>
+    <label>Proxy</label><input type="text" id="inpProxy" placeholder="http://...">
+    <label>Số điện thoại</label><input type="text" id="inpPhone" placeholder="0912345678">
+    <button class="btn btn-primary" onclick="submitManual()">Bắt đầu tạo</button>
+  </div>
+  <div class="card hidden" id="runningBox">
+    <div class="spinner"></div><h3 id="runningText">Đang xử lý...</h3>
+    <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+  </div>
+  <div class="card hidden" id="resultBox">
+    <h3>✅ Thành công</h3>
+    <div class="result-row"><span>Tài khoản:</span><code id="resUser">---</code></div>
+    <div class="result-row"><span>Mật khẩu:</span><code id="resPass">---</code></div>
+    <button class="btn btn-ghost" onclick="window.location.reload()">Tạo tài khoản khác</button>
+  </div>
+</main>
